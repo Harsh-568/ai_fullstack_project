@@ -18,9 +18,9 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "Add Prescription"
 ])
 
-# ==================================================
-# DOCTOR REGISTRATION
-# ==================================================
+
+# DOCTOR_REGISTRATION
+
 
 with tab1:
 
@@ -62,9 +62,9 @@ with tab1:
 
         st.json(response.json())
 
-# ==================================================
-# PATIENT REGISTRATION
-# ==================================================
+
+# PATIENT_REGISTRATION
+
 
 with tab2:
 
@@ -104,9 +104,9 @@ with tab2:
 
         st.json(response.json())
 
-# ==================================================
-# LOGIN
-# ==================================================
+
+# LOGIN_page
+
 
 with tab3:
 
@@ -132,9 +132,9 @@ with tab3:
 
         st.json(response.json())
 
-# ==================================================
-# BOOK APPOINTMENT
-# ==================================================
+
+# BOOK_APPOINTMENT
+
 
 with tab4:
 
@@ -178,57 +178,73 @@ with tab4:
 
         st.json(response.json())
 
-# ==================================================
-# PRESCRIPTION
-# ==================================================
+
+# Add-PRESCRIPTION
+
 with tab5:
 
     st.header("💊 Add Prescription")
 
-    appointments = requests.get(
-        f"{SERVER_URL}/appointments"
-    ).json()
+    try:
+        response = requests.get(f"{SERVER_URL}/appointments")
+        appointments = response.json()
 
-    if len(appointments) == 0:
+        # If API returns {"data": [...]}
+        if isinstance(appointments, dict) and "data" in appointments:
+            appointments = appointments["data"]
 
-        st.warning(
-            "No appointments found. Book an appointment first."
+    except Exception as e:
+        st.error(f"Error fetching appointments: {e}")
+        appointments = []
+
+    if not isinstance(appointments, list) or len(appointments) == 0:
+        st.warning("No appointments found. Book an appointment first.")
+        st.stop()
+
+    # Safe format function
+    def format_appointment(x):
+        return (
+            f"Appointment {x.get('appointment_id', 'N/A')} | "
+            f"Doctor {x.get('doctor_id', 'N/A')} | "
+            f"Patient {x.get('patient_id', 'N/A')}"
         )
 
-    else:
+    selected = st.selectbox(
+        "Select Appointment",
+        appointments,
+        format_func=format_appointment
+    )
 
-        selected = st.selectbox(
-            "Select Appointment",
-            appointments,
-            format_func=lambda x:
-            f"Appointment {x['appointment_id']} | Doctor {x['doctor_id']} | Patient {x['patient_id']}"
-        )
+    # Safely extract values
+    appointment_id = selected.get("appointment_id")
+    doctor_id = selected.get("doctor_id")
+    patient_id = selected.get("patient_id")
 
-        appointment_id = selected["appointment_id"]
-        doctor_id = selected["doctor_id"]
-        patient_id = selected["patient_id"]
+    st.write("Doctor ID:", doctor_id)
+    st.write("Patient ID:", patient_id)
 
-        st.write("Doctor ID:", doctor_id)
-        st.write("Patient ID:", patient_id)
+    medicines = st.text_area("Medicines")
+    dosage = st.text_area("Dosage")
+    instructions = st.text_area("Instructions")
 
-        medicines = st.text_area("Medicines")
-        dosage = st.text_area("Dosage")
-        instructions = st.text_area("Instructions")
+    if st.button("Save Prescription"):
 
-        if st.button("Save Prescription"):
+        payload = {
+            "appointment_id": appointment_id,
+            "doctor_id": doctor_id,
+            "patient_id": patient_id,
+            "medicines": medicines,
+            "dosage": dosage,
+            "instructions": instructions
+        }
 
-            payload = {
-                "appointment_id": appointment_id,
-                "doctor_id": doctor_id,
-                "patient_id": patient_id,
-                "medicines": medicines,
-                "dosage": dosage,
-                "instructions": instructions
-            }
-
+        try:
             response = requests.post(
                 f"{SERVER_URL}/add_prescription",
                 json=payload
             )
 
             st.json(response.json())
+
+        except Exception as e:
+            st.error(f"Failed to save prescription: {e}")
